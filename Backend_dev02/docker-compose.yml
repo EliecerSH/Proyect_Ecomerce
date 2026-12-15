@@ -1,0 +1,114 @@
+services:
+
+  ms-ordenes:
+    image: ${ECR_REGISTRY}/ms-ordenes:latest
+    container_name: ecommerce-ms-ordenes
+    ports:
+      - "8084:8084"
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+    networks:
+      - ecommerce-network
+    environment:
+      SERVER_PORT: 8084
+      SPRING_DATASOURCE_URL: ${DATASOURCE_URL}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      AZURE_ISSUER_URI: ${AZURE_ISSUER_URI}
+      AZURE_TENANT_ID: ${AZURE_TENANT_ID}
+      AZURE_CLIENT_ID: ${AZURE_CLIENT_ID}
+      PRODUCTOS_SERVICE_URL: ${PRODUCTOS_SERVICE_URL}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
+      RABBITMQ_HOST: ${RABBITMQ_HOST}
+      RABBITMQ_PORT: ${RABBITMQ_PORT}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      # Kafka (Backend_dev03): ms-ordenes consume pagos.resultados para pasar la orden a PAGADA
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-localhost:9092}
+      PAGO_REQUERIDO: ${PAGO_REQUERIDO:-false}
+    restart: unless-stopped
+
+  ms-notificaciones:
+    image: ${ECR_REGISTRY}/ms-notificaciones:latest
+    container_name: ecommerce-ms-notificaciones
+    ports:
+      - "8085:8085"
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+    networks:
+      - ecommerce-network
+    environment:
+      SERVER_PORT: 8085
+      SPRING_DATASOURCE_URL: ${DATASOURCE_URL}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      AZURE_ISSUER_URI: ${AZURE_ISSUER_URI}
+      AZURE_TENANT_ID: ${AZURE_TENANT_ID}
+      AZURE_CLIENT_ID: ${AZURE_CLIENT_ID}
+      PRODUCTOS_SERVICE_URL: ${PRODUCTOS_SERVICE_URL}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
+      RABBITMQ_HOST: ${RABBITMQ_HOST}
+      RABBITMQ_PORT: ${RABBITMQ_PORT}
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      SMTP_USERNAME: ${SMTP_USERNAME}
+      SMTP_PASSWORD: ${SMTP_PASSWORD}
+      NOTIFICACIONES_EMAIL_DESTINATARIO: ${NOTIFICACIONES_EMAIL_DESTINATARIO}
+      # Endpoint de prueba POST /api/v1/notificaciones/test-email (sin autenticación). Solo para la demo.
+      NOTIFICACIONES_TEST_ENDPOINT: ${NOTIFICACIONES_TEST_ENDPOINT:-false}
+    restart: unless-stopped
+
+  ms-auditoria:
+    image: ${ECR_REGISTRY}/ms-auditoria:latest
+    container_name: ecommerce-ms-auditoria
+    ports:
+      - "8086:8086"
+    dns:
+      - 8.8.8.8
+      - 1.1.1.1
+    networks:
+      - ecommerce-network
+    environment:
+      SERVER_PORT: 8086
+      SPRING_DATASOURCE_URL: ${DATASOURCE_URL}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      AZURE_ISSUER_URI: ${AZURE_ISSUER_URI}
+      AZURE_TENANT_ID: ${AZURE_TENANT_ID}
+      AZURE_CLIENT_ID: ${AZURE_CLIENT_ID}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
+      # Auditoría por Kafka (tópico auditoria.eventos en Backend_dev03). Ya no usa RabbitMQ.
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-localhost:9092}
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: ecommerce-rabbitmq
+    hostname: rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    networks:
+      - ecommerce-network
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    
+
+volumes:
+  rabbitmq-data:
+
+networks:
+  ecommerce-network:
+    external: true
+    name: ecommerce-network
